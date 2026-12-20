@@ -1,0 +1,15 @@
+Metric	Value
+Matched Plume Pixels (count)	2288
+Plume Area (km^2)	8.24
+Outside Background Median (ppm*m)	0
+Retrieved Median CO2 (ppm*m)	2302
+Retrieved 90th Pct CO2 (ppm*m)	7441
+NASA Official Median CO2 (ppm*m)	27561
+NASA Official 90th Pct CO2 (ppm*m)	140928
+Pearson Correlation (R)	-0.128
+Mean Bias (ppm*m)	-56167
+RMSE (ppm*m)	106113
+Retrieved IME Mass (tonnes)	43.88
+NASA Official IME Mass (tonnes)	867.47
+Retrieved Emission Rate (tonnes/hr)	192.7
+NASA Official Emission Rate (tonnes/hr)	3808.4

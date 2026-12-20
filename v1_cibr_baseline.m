@@ -1,0 +1,24 @@
+%% VERSION 1: HYPERSPECTRAL CUBE INITIALIZATION & CIBR BASELINE
+clear; clc; close all;
+dataFolder = 'C:\Users\User\Downloads\co2 detection data';
+ncFiles = dir(fullfile(dataFolder, 'plume_2704_L1B', 'EMIT_L1B_RAD_*.nc'));
+ncFile = fullfile(ncFiles(1).folder, ncFiles(1).name);
+rad = ncread(ncFile, 'radiance');
+wl = double(ncread(ncFile, 'sensor_band_parameters/wavelengths'));
+sub_stride = rad(:, 1:4:end, 1:4:end);
+med_spec = double(median(reshape(sub_stride, size(rad, 1), []), 2, 'omitnan'));
+clear sub_stride;
+[~, b_2004] = min(abs(wl - 2004.15)); [~, b_2056] = min(abs(wl - 2056.08));
+fprintf('[v1] CO2 Dips -> %.2f nm: %.5f | %.2f nm: %.5f\n', wl(b_2004), med_spec(b_2004), wl(b_2056), med_spec(b_2056));
+vis_idx = find(wl >= 440 & wl <= 680);
+vis_cube = permute(rad(vis_idx, :, :), [3, 2, 1]); vis_cube(vis_cube <= -9999) = 0;
+hcube = imhypercube(vis_cube, wl(vis_idx));
+rgbImg = colorize(hcube, Method="rgb", ContrastStretching=true);
+clear vis_cube hcube;
+[~, b_L] = min(abs(wl - 1985)); [~, b_C] = min(abs(wl - 2010)); [~, b_R] = min(abs(wl - 2085));
+L_left = double(squeeze(rad(b_L,:,:))); L_co2 = double(squeeze(rad(b_C,:,:))); L_right = double(squeeze(rad(b_R,:,:)));
+valid = (L_left > 0.01) & (L_co2 > 0) & (L_right > 0.01);
+w1 = (wl(b_R) - wl(b_C)) / (wl(b_R) - wl(b_L));
+CIBR = nan(size(L_co2)); CIBR(valid) = L_co2(valid) ./ (w1 * L_left(valid) + (1 - w1) * L_right(valid));
+figure('Name', 'v1: RGB & CIBR'); subplot(1,2,1); imshow(rgbImg); title('v1: True-Color RGB');
+subplot(1,2,2); imagesc(-CIBR'); axis image; colorbar; clim([-prctile(CIBR(:),98), -prctile(CIBR(:),2)]); title('v1: Baseline -CIBR');

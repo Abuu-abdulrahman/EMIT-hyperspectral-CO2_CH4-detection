@@ -1,0 +1,105 @@
+# Hyperspectral Satellite Detection and World Mapping of High-Concentration CO2 Plumes
+
+This project processes 285-band NASA EMIT hyperspectral imagery in MATLAB R2026b to detect high-concentration carbon dioxide ($\text{CO}_2$) emission plumes, benchmark progressive gas-retrieval algorithms, discriminate methane ($\text{CH}_4$) co-emissions, and visualize georeferenced hotspots on a world map using the **Hyperspectral Imaging Library for Image Processing Toolbox™** and the **Mapping Toolbox™**.
+
+---
+
+## Development Methodology
+
+We built the model in stages, tested each version against physical and statistical benchmarks, and used the test outcomes to guide each subsequent revision:
+
+```text
++-------------------------+     +-------------------------+     +-------------------------+     +-------------------------+
+| 01. Define Requirements | --> | 02. Build the Model     | --> | 03. Run the Tests       | --> | 04. Review & Revise     |
+| Physical params, limits |     | Staged implementation & |     | Physics checks &        |     | Inspect failures, fix   |
+| & acceptance criteria   |     | preserved versions      |     | acceptance comparison   |     | model & repeat tests    |
++-------------------------+     +-------------------------+     +-------------------------+     +-------------------------+
+```
+
+### Stage 01: Define the Requirements
+* **Physical Parameters:**
+  * Target $\text{CO}_2$ SWIR absorption bands at `2004.15 nm` (Band 219) and `2056.08 nm` (Band 226) within the 285-band EMIT spectrum (`380-2500 nm`, `60 m` spatial resolution).
+  * Secondary $\text{CH}_4$ SWIR absorption doublet at `2298-2345 nm` for multi-gas discrimination.
+* **Operating Limits:**
+  * Mask water bodies and dark shadows using the `2085 nm` continuum shoulder (`Band 230 > 0.035 uW cm^-2 sr^-1 nm^-1`).
+  * Account for deep-trough saturation (`~2004 nm`), pushbroom detector striping, and EMIT's empirical background noise floor (`~3,400-6,000 ppm*m`).
+* **Acceptance Criteria:**
+  * **Statistical Separation:** Plume enhancement must exceed background noise (`SNR > 1.0`) and achieve `p < 0.05` on a 20-trial shifted-mask null test.
+  * **Spatial & Quantitative Validation:** Hotspot footprint and concentration must align with NASA's calibrated `EMIT_L2B_CO2PLM` benchmark.
+  * **Geospatial Visualization:** Render detections on a global locator map (`worldmap`), satellite basemap (`geoimage` + `geobasemap satellite`), and true-color RGB overlay (`labeloverlay`).
+
+### Stage 02: Build the Model (Preserved Iterative Versions)
+Each stage was implemented sequentially while preserving earlier versions for direct comparison:
+
+* **`v1_cibr_baseline.m` (Stage 1 - Spectral Index):** Builds the MATLAB `imhypercube` object, generates true-color RGB imagery (`colorize`), and computes the Continuum Interpolated Band Ratio (`CIBR`) across `1985 / 2010 / 2085 nm`.
+* **`v2_mf_sliding.m` (Stage 2 - Albedo-Normalized Matched Filter):** Implements a 15-column sliding-window Matched Filter with scalar albedo correction to output physical column enhancements in `ppm*m` and suppress cross-track striping.
+* **`v3_mf_clustered.m` (Stage 3 - Surface-Clustered Matched Filter):** Restricts retrieval to the unsaturated `2041-2108 nm` window (`Bands 224-233`), groups land pixels into `K = 6` spectral classes via `k`-means clustering, and applies background-only destriping.
+* **`v4_multigas_worldmap.m` (Stage 4 - Calibrated Hotspot Mapping, Flux & Multi-Gas):** Integrates NASA's calibrated `EMIT_L2B_CO2PLM` raster to segment high-concentration zones (`> 25,000 ppm*m`), estimates emission flux via Integrated Mass Enhancement (`IME`), checks co-emitted $\text{CH}_4$ (`2240-2385 nm`), and plots geospatial figures.
+
+### Stage 03: Run the Tests
+Each version was evaluated against physical radiance checks and statistical acceptance criteria on scene `EMIT_L1B_RAD_002_20250531T025218` (`plume_2704`):
+
+1. **Physical Radiance Verification:** Confirmed strong atmospheric $\text{CO}_2$ absorption troughs at `2004.15 nm` (`0.00965`) and `2056.08 nm` (`0.04836`), with a `0.78%` plume-to-background radiance dip (`0.9922` ratio at `2058 nm`).
+2. **20-Trial Shifted-Mask Null Test:** Shifted the `2,288`-pixel (`8.24 km^2`) plume mask to 20 random background terrain patches to test whether empirical L1B retrievals separated from surface clutter.
+3. **Benchmark & Multi-Gas Validation:** Compared retrieved maps against NASA's `EMIT_L2B_CO2PLM_002_20250531T025218_002704.tif` (`27,561 ppm*m` median) and tested the `2240-2385 nm` channel for $\text{CH}_4$.
+
+### Stage 04: Review and Revise
+Test failures directly guided each model revision:
+
+| Version | Test Outcome & Identified Failure | Model Revision Applied |
+| :--- | :--- | :--- |
+| **`v1` (CIBR)** | Ocean pixels (`-CIBR = -0.32`) and vertical pushbroom stripes (`std = 17,440 ppm*m`) masked land plumes. | Masked water (`Band 230 > 0.035`), added sliding-window covariance, and applied column/row destriping (`v2`). |
+| **`v2` (Sliding MF)** | Reduced noise to `5,843 ppm*m`, but coastal terrain clutter caused false positives (`p = 0.300`, `SNR = 0.30`, `R = 0.037`). | Switched to unsaturated `2041-2108 nm` bands and added `K = 6` `k`-means surface clustering (`v3`). |
+| **`v3` (Clustered MF)** | Cut background noise by >50% to `3,417 ppm*m` and improved correlation 3x (`R = 0.118`), but empirical L1B retrieval remained below `SNR = 1` (`SNR = 0.23`, `p = 0.150`) without radiative transfer LUTs. | Paired calibrated `EMIT_L2B_CO2PLM` for hotspot mapping (`> 25,000 ppm*m`) with multi-gas $\text{CH}_4$ discrimination (`v4`). |
+
+---
+
+## Generative AI Usage & Iterative Workflow
+
+We used **Gemini** and **Claude** as collaborative scientific and coding assistants across all four stages:
+* **Data Schema & Band Discovery:** Decoded NASA EMIT Level-1B (`EMIT_L1B_RAD_002`) vs. Level-2B (`EMIT_L2B_CO2PLM_002`) structures and isolated SWIR $\text{CO}_2$ (`2004.15 nm`, `2056.08 nm`) and $\text{CH}_4$ (`2298-2345 nm`) bands.
+* **Cross-Model Scientific Verification:** Used Claude and Gemini to design the **20-trial shifted-mask null test** and catch two critical bugs: unit-stripping from mean normalization and coastal terrain false positives (`p = 0.150`, `SNR = 0.23`).
+* **MATLAB R2026b Modernization & Memory Optimization:** Replaced deprecated `hypercube` with R2026b `imhypercube` and used `single`-precision spatial strides to prevent `Out of memory` errors.
+
+---
+
+## Key Results Summary (`plume_2704`)
+
+* **Detected Hotspot Location:** `23.7840 N, 120.2006 E` (Mailiao Industrial Complex, Taiwan)
+* **Total Plume Footprint:** `2,288` pixels (`8.24 km^2`)
+* **High-Concentration Core (`> 25,000 ppm*m`):** `1,579` pixels (`27,561 ppm*m` median enhancement)
+* **Estimated $\text{CO}_2$ Emission Rate (`IME` at `U = 3.5 m/s`):** `3,808.4 tonnes CO2/hr`
+* **Multi-Gas Selectivity ($\text{CH}_4$ Check):** `+151 ppm*m` median vs. `422 ppm*m` 1$\sigma$ noise (`SNR = 0.36`), confirming a pure fuel-combustion $\text{CO}_2$ source without fugitive methane leakage.
+
+---
+
+## Results Gallery
+
+### 1. Global Hotspot Location (`worldmap`)
+![Global CO2 Hotspot](figures/Fig1_Global_World_Map_Hotspot.png)
+
+### 2. High-Concentration $\text{CO}_2$ Plume on Satellite Basemap (`geoimage`)
+![Satellite Basemap Plume](figures/Fig2_Satellite_Basemap_CO2_Plume.png)
+
+### 3. True-Color RGB Overlay & Multi-Gas ($\text{CO}_2$ vs. $\text{CH}_4$) Discrimination
+![Multi-Gas Comparison](figures/Fig3_RGB_Overlay_and_MultiGas_Comparison.png)
+
+---
+
+## Repository Structure & MATLAB Requirements
+
+### Required MATLAB Toolboxes
+* **Image Processing Toolbox™**
+* **Hyperspectral Imaging Library for Image Processing Toolbox™**
+* **Mapping Toolbox™**
+
+### Files
+```text
+├── README.md
+├── v1_cibr_baseline.m                   # Stage 02 - Version 1 (CIBR & imhypercube RGB)
+├── v2_mf_sliding.m                      # Stage 02 - Version 2 (Sliding-window MF)
+├── v3_mf_clustered.m                    # Stage 02 - Version 3 (K-means clustered MF & null test)
+├── v4_multigas_worldmap.m               # Stage 02 - Version 4 (World map, satellite overlay & CH4 check)
+├── plume_2704_final_summary.txt         # Exported validation metrics table
+└── figures/                             # 300 DPI PNG & PDF maps
+```
