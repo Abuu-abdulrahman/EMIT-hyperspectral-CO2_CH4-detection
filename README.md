@@ -103,3 +103,18 @@ We used **Gemini** and **Claude** as collaborative scientific and coding assista
 ├── plume_2704_final_summary.txt         # Exported validation metrics table
 └── figures/                             # 300 DPI PNG & PDF maps
 ```
+
+---
+
+## Multi-Scene Global Generalization (`v5_multiscene_global_comparison.m`)
+
+| Scene ID | Location | Coordinates | Area (km^2) | High-CO2 Pixels | Median CO2 (ppm*m) | Flux (tonnes/hr) |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: |
+| `20250531T025218` | Mailiao Complex, Taiwan | `23.7840 N, 120.2006 E` | 10.55 | 1,579 | 27,482 | 4,318.8 |
+| `20250727T054351` | Hejin/Yuncheng, Shanxi, China | `35.6013 N, 111.2480 E` | 4.25 | 484 | 21,562 | 1,169.7 |
+
+### 4. Multi-Site Global World Map
+![Global Multi-Site World Map](figures/Fig4A_Global_MultiSite_World_Map.png)
+
+### 5. Side-by-Side Satellite Basemap Comparison
+![Multi-Scene Satellite Comparison](figures/Fig4B_MultiScene_Satellite_Comparison.png)
