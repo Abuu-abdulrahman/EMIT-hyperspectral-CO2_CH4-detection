@@ -81,6 +81,42 @@ $$\text{IME} = \sum_{i \in \text{plume}} \Delta\text{CO}_{2, i} \cdot A_{\text{p
 
 where $A_{\text{pix}} = 3,600\text{ m}^2$ ($60\text{ m} \times 60\text{ m}$), $\kappa = 1.80 \times 10^{-6}\text{ kg m}^{-2}(\text{ppm}\cdot\text{m})^{-1}$, and $U_{\text{eff}} = 3.5\text{ m/s}$.
 
+
+---
+
+## How the CO₂ Detection Algorithm Works (Step-by-Step)
+
+Instead of relying on ground sensors, our algorithm detects invisible greenhouse gas plumes from space by measuring how much sunlight they absorb. Here is the exact 5-step pipeline anyone can run in MATLAB:
+
+### Step 1: Read Satellite Light & Remove Water/Shadows
+* **What happens:** We load the 285-band NASA EMIT hyperspectral image into a MATLAB `imhypercube` (`60 m` per pixel).
+* **Why it matters:** Dark ocean water and building shadows distort gas measurements, so we mask them out using a brightness threshold at `2085 nm` (`Band 230 > 0.035`).
+
+### Step 2: Look for the CO₂ "Fingerprint" (`2058 nm`)
+* **What happens:** Carbon dioxide absorbs sunlight at very specific infrared wavelengths (`2004 nm` and `2058 nm`). We compare brightness inside the `2058 nm` absorption dip against nearby unaffected wavelengths (`2041–2108 nm`).
+* **Why it matters:** A drop in brightness at `2058 nm` reveals where a CO₂ plume is blocking sunlight.
+
+### Step 3: Group Similar Land Surfaces (`k`-Means Clustering)
+* **What happens:** Bright concrete, soil, and vegetation reflect sunlight differently, which can create false alarms. Our algorithm automatically sorts land pixels into **6 surface groups** (`k`-means clustering) and compares each pixel only against its own surface type.
+* **Why it matters:** This cuts background terrain noise by **80%** (from `17,440 ppm·m` down to `3,417 ppm·m`).
+
+### Step 4: Separate CO₂ Combustion from Methane (`CH₄`) Leaks
+* **What happens:** We run the exact same check on a second infrared window (`2298–2345 nm`) where **methane (`CH₄`)** absorbs light.
+* **Why it matters:** Seeing strong **CO₂** (`27,482 ppm·m`) with zero **CH₄** (`SNR = 0.36`) proves the plume comes from **normal fuel combustion** (like a power plant or refinery) rather than a dangerous natural gas leak.
+
+### Step 5: Map Hotspots & Calculate Emission Rate (`tonnes/hr`)
+* **What happens:** Using NASA's calibrated enhancement layer (`EMIT_L2B_CO2PLM`), we highlight high-concentration zones (`> 25,000 ppm·m`), plot them on a global `worldmap` and satellite basemap (`geoimage`), and multiply total plume mass by local wind speed (`3.5 m/s`) to estimate hourly emissions:
+  * **Site 1 (Mailiao, Taiwan):** `4,318.8 tonnes CO₂/hr` (`10.55 km²` plume)
+  * **Site 2 (Shanxi, China):** `1,169.7 tonnes CO₂/hr` (`4.25 km²` plume)
+
+---
+
+### Quick-Start: How Anyone Can Run This in 3 Clicks
+1. Open **`Interactive_CO2_Explorer.mlx`** in MATLAB R2026b (requires *Image Processing Toolbox*, *Hyperspectral Imaging Library*, and *Mapping Toolbox*).
+2. Press **Run (`F5`)** and pick a site from the pop-up menu (**Site 1: Taiwan** or **Site 2: China**).
+3. Enter any **CO₂ Threshold (`ppm·m`)** and **Wind Speed (`m/s`)** to see the plume map and `tonnes/hr` emission rate update live.
+
+
 ---
 
 ## Generative AI Usage & Iterative Workflow
