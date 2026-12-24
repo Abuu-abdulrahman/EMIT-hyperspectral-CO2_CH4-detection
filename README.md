@@ -51,6 +51,35 @@ Test failures directly guided each model revision:
 | **`v1` (CIBR)** | Ocean pixels (`-CIBR = -0.32`) and vertical pushbroom stripes (`std = 17,440 ppm*m`) masked land plumes. | Masked water (`Band 230 > 0.035`), added sliding-window covariance, and applied column/row destriping (`v2`). |
 | **`v2` (Sliding MF)** | Reduced noise to `5,843 ppm*m`, but coastal terrain clutter caused false positives (`p = 0.300`, `SNR = 0.30`, `R = 0.037`). | Switched to unsaturated `2041-2108 nm` bands and added `K = 6` `k`-means surface clustering (`v3`). |
 | **`v3` (Clustered MF)** | Cut background noise by >50% to `3,417 ppm*m` and improved correlation 3x (`R = 0.118`), but empirical L1B retrieval remained below `SNR = 1` (`SNR = 0.23`, `p = 0.150`) without radiative transfer LUTs. | Paired calibrated `EMIT_L2B_CO2PLM` for hotspot mapping (`> 25,000 ppm*m`) with multi-gas $\text{CH}_4$ discrimination (`v4`). |
+---
+
+## CO₂ Detection & Flux Quantification Algorithm
+
+### 1. Physical Basis: SWIR Radiative Absorption
+NASA's EMIT imaging spectrometer (`380–2500 nm`, `285` spectral bands, `60 m` spatial resolution) detects elevated carbon dioxide ($\text{CO}_2$) plumes by measuring solar backscattered radiance attenuated across narrow vibrational-rotational absorption bands in the **Short-Wave Infrared (SWIR)**:
+* **Primary $\text{CO}_2$ Window (`2041–2108 nm`, Bands 224–233):** Targets the unsaturated `2058 nm` absorption feature while avoiding deep-trough saturation at `2004.15 nm`.
+* **Secondary $\text{CH}_4$ Control Window (`2240–2385 nm`):** Targets the `2298–2345 nm` methane doublet to distinguish pure fuel combustion ($\text{CO}_2$-dominant) from fugitive gas/LNG leaks ($\text{CH}_4$ co-emission).
+
+### 2. Mathematical Formulation
+
+#### A. Continuum Interpolated Band Ratio (`CIBR` — Baseline `v1`)
+Normalizes radiance at the absorption trough ($\lambda_C = 2010\text{ nm}$) against linearly interpolated continuum shoulders ($\lambda_L = 1985\text{ nm}$, $\lambda_R = 2085\text{ nm}$):
+
+$$\text{CIBR} = \frac{L(\lambda_C)}{w_1 L(\lambda_L) + (1 - w_1) L(\lambda_R)}, \qquad w_1 = \frac{\lambda_R - \lambda_C}{\lambda_R - \lambda_L}$$
+
+#### B. Albedo-Normalized Surface-Clustered Matched Filter (`v2` & `v3`)
+Valid land pixels ($L(2085\text{ nm}) > 0.035$) are partitioned into $K = 6$ surface classes via `k`-means clustering. Within each cluster $k$, the optimal linear matched-filter weights $\mathbf{w}_k$ are computed using a shrinkage-regularized covariance matrix ($\beta = 0.85$) and divided by a scalar albedo factor $f_{\text{alb}}$ to preserve physical column-enhancement units ($\text{ppm}\cdot\text{m}$):
+
+$$\boldsymbol{\Sigma}_{\text{reg}, k} = \beta \boldsymbol{\Sigma}_k + (1 - \beta)\,\text{diag}(\boldsymbol{\Sigma}_k), \qquad \mathbf{w}_k = \frac{\boldsymbol{\Sigma}_{\text{reg}, k}^{-1} \mathbf{t}_k}{\mathbf{t}_k^{\top} \boldsymbol{\Sigma}_{\text{reg}, k}^{-1} \mathbf{t}_k}, \qquad \mathbf{t}_k = \boldsymbol{\mu}_k \odot \mathbf{k}_{\text{CO}_2}$$
+
+$$\hat{\alpha}(\mathbf{x}) = \frac{(\mathbf{x} - \boldsymbol{\mu}_k)^{\top} \mathbf{w}_k}{f_{\text{alb}}}, \qquad f_{\text{alb}} = \frac{\mathbf{x}^{\top} \boldsymbol{\mu}_k}{\boldsymbol{\mu}_k^{\top} \boldsymbol{\mu}_k}$$
+
+#### C. Integrated Mass Enhancement (`IME`) Emission Flux (`v4` & `v5`)
+For calibrated column enhancement plumes ($\Delta\text{CO}_2 > 0\text{ ppm}\cdot\text{m}$, with high-concentration core segmented at $> 25,000\text{ ppm}\cdot\text{m}$), excess $\text{CO}_2$ mass and emission rate $Q$ ($\text{tonnes CO}_2/\text{hr}$) are calculated as:
+
+$$\text{IME} = \sum_{i \in \text{plume}} \Delta\text{CO}_{2, i} \cdot A_{\text{pix}} \cdot \kappa, \qquad Q = \frac{\text{IME} \cdot U_{\text{eff}}}{\sqrt{N_{\text{pix}} \cdot A_{\text{pix}}}} \times 3.6$$
+
+where $A_{\text{pix}} = 3,600\text{ m}^2$ ($60\text{ m} \times 60\text{ m}$), $\kappa = 1.80 \times 10^{-6}\text{ kg m}^{-2}(\text{ppm}\cdot\text{m})^{-1}$, and $U_{\text{eff}} = 3.5\text{ m/s}$.
 
 ---
 
