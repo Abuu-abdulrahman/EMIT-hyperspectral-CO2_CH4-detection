@@ -118,3 +118,22 @@ We used **Gemini** and **Claude** as collaborative scientific and coding assista
 
 ### 5. Side-by-Side Satellite Basemap Comparison
 ![Multi-Scene Satellite Comparison](figures/Fig4B_MultiScene_Satellite_Comparison.png)
+---
+
+## Interactive MATLAB Session (`Interactive_CO2_Explorer.mlx`)
+
+Users and examiners can explore emission sensitivity interactively without editing code:
+
+* **Scene Selector (`questdlg`):** Switch between Site 1 (Mailiao, Taiwan) and Site 2 (Shanxi, China) via a pop-up dialog.
+* **Parameter Controls (`inputdlg`):** Adjust the High-CO₂ cutoff (`ppm·m`) and wind speed (`m/s`) to dynamically update plume area (`km²`) and IME flux (`tonnes CO₂/hr`).
+* **Interactive Satellite Map (`geoaxes`):** Pan and zoom over `geobasemap satellite` imagery with live colorbar scaling.
+
+---
+
+## Regional Scalability: Malaysia & ASEAN (`Fig5`)
+
+Operating from the ISS (`52° N` to `52° S`), NASA EMIT covers Malaysia and Southeast Asia without ground sensors—making our validated coastal and inland workflow transferable to regional hubs such as Manjung (Perak), Pengerang (Johor), Kertih (Terengganu), and Bintulu LNG (Sarawak).
+
+### 6. Regional Scalability Map
+![ASEAN & Malaysia EMIT Coverage](figures/Fig5_ASEAN_Malaysia_EMIT_Coverage.png)
+
